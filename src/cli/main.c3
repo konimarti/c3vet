@@ -72,6 +72,22 @@ fn int main(String[] argv)
 		}
 	}
 
+	// No path given: fall back to project.json's sources and target sources,
+	// then to the current directory if project.json has none of those
+	// either. test-sources is never walked: test code is allowed to break
+	// the lint rules that apply to the project's own sources.
+	List{String} roots;
+	roots.tinit();
+	if (o.targets.len())
+	{
+		foreach (t : o.targets) roots.push(t);
+	}
+	else
+	{
+		c3vet::project_source_dirs(&roots, ".");
+		if (!roots.len()) roots.push(".");
+	}
+
 	List{String} files;
 	files.init(mem);
 	defer
@@ -80,25 +96,27 @@ fn int main(String[] argv)
 		files.free();
 	};
 
-	if (!o.targets.len())
+	foreach (t : roots)
 	{
-		// No path given: the current project's sources.
-		if (!collect(&files, "src"))
+		if (!collect(&files, t))
 		{
-			io::eprintn("c3vet: no 'src' directory here; pass a path");
+			if (o.targets.len())
+			{
+				io::eprintfn("c3vet: cannot read '%s'", t);
+			}
+			else
+			{
+				io::eprintfn(
+					"c3vet: cannot read '%s' (from project.json); pass a path",
+					t);
+			}
 			return EXIT_ERROR;
 		}
 	}
-	else
+	if (!o.targets.len() && !files.len())
 	{
-		foreach (t : o.targets)
-		{
-			if (!collect(&files, t))
-			{
-				io::eprintfn("c3vet: cannot read '%s'", t);
-				return EXIT_ERROR;
-			}
-		}
+		io::eprintn("c3vet: no C3 sources found here; pass a path");
+		return EXIT_ERROR;
 	}
 
 	Check[] enabled = cfg.select(c3vet::ALL_CHECKS);
@@ -126,14 +144,7 @@ fn int main(String[] argv)
 	{
 		List{String} table_roots;
 		table_roots.tinit();
-		if (o.targets.len())
-		{
-			foreach (t : o.targets) table_roots.push(t);
-		}
-		else
-		{
-			table_roots.push("src");
-		}
+		foreach (t : roots) table_roots.push(t);
 		table_roots.push("lib");
 
 		c3vet::build_table(&table, table_roots.array_view(), mem);

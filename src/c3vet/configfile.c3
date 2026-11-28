@@ -59,6 +59,62 @@ fn void apply_config_object(Config* cfg, Object* obj) @local
 	if (try no_suppress) cfg.no_suppress = no_suppress;
 }
 
+<*
+ Reads `dir`/project.json's "sources" and every target's own "sources",
+ cuts each glob down to the directory it walks, and appends the distinct
+ paths to `out`. "test-sources" is skipped: test code is allowed to break
+ the lint rules that apply to the project's own sources.
+
+ Used as the default file-collection roots when no path is given on the
+ command line, instead of assuming "src".
+*>
+fn void project_source_dirs(List{String}* out, String dir)
+{
+	String project_path = string::tformat("%s/project.json", dir);
+	char[]? bytes = file::load(tmem, project_path);
+	if (catch bytes) return;
+	Object*? root = json::tparse((String)bytes);
+	if (catch root) return;
+
+	add_source_globs(out, root, "sources");
+	Object*? targets = root.get("targets");
+	if (try targets)
+	{
+		targets.@each_entry(; String key, Object* value)
+		{
+			add_source_globs(out, value, "sources");
+		};
+	}
+}
+
+fn void add_source_globs(List{String}* out, Object* obj, String key) @local
+{
+	Object*? arr = obj.get(key);
+	if (catch arr) return;
+	for (sz i = 0; i < arr.len(); i++)
+	{
+		String? s = arr.get_string_at(i);
+		if (catch s) continue;
+		String path = strip_glob(s);
+		if (!out.contains(path)) out.push(path.copy(out.allocator));
+	}
+}
+
+<*
+ Cuts a project.json source glob down to the directory it walks, e.g.
+ "src/c3vet/**" -> "src/c3vet". c3vet always walks a directory recursively,
+ so "*" and "**" need no distinction here.
+*>
+fn String strip_glob(String s) @local
+{
+	sz? star = s.index_of_char('*');
+	if (catch star) return s;
+	sz? slash = s[.. star].rindex_of_char('/');
+	if (catch slash) return ".";
+	if (slash == 0) return ".";
+	return s[.. slash - 1];
+}
+
 fn void apply_name_array(List{String}* out, List{String}* opposite, Object* obj,
 	String key) @local
 {
