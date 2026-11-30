@@ -142,19 +142,9 @@ fn void check_assignments_in_body(TempToGlobalWalker* w, NodeId id,
 fn bool is_local_tlocal_or_static(Ast* ast, TokenList* toks, NodeId id) @local
 {
 	if (id == parser::NONE || ast.kind(id) != NodeKind.VAR_DECL) return false;
-	Node* n = ast.node(id);
-	uint start = n.first_tok;
-	if (n.lhs != parser::NONE)
-	{
-		start = ast.node(n.lhs).first_tok;
-	}
-	for (uint i = 1; i <= 3 && start >= i; i++)
-	{
-		TokenType tt = toks.type_at(start - i);
-		if (tt == TLOCAL || tt == STATIC) return true;
-		if (tt == EOS || tt == LBRACE || tt == RBRACE) break;
-	}
-	return false;
+	uint start = ast.node(c3vet::first_declarator(ast, toks, id)).first_tok;
+	TokenType tt = toks.type_at(start);
+	return tt == TLOCAL || tt == STATIC;
 }
 
 fn bool is_target_global_or_tlocal(Ast* ast, TokenList* toks, NodeId target,

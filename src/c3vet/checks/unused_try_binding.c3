@@ -2,6 +2,7 @@
 module c3vet;
 
 import c3::parser;
+import std::collections::list;
 import std::core::mem::alloc;
 
 const Check UNUSED_TRY_BINDING = {
@@ -29,50 +30,43 @@ fn bool visit_unused_try_binding(Ast* ast, NodeId id, any context) @local
 	if (ast.kind(id) != NodeKind.IF) return true;
 	NodeId[] kids = ast.children(id);
 	if (kids.len < 2 || kids[0] == parser::NONE) return true;
-	NodeId binding = parser::NONE;
-	NodeId expression = kids[0];
-	if (ast.kind(expression) == NodeKind.VAR_DECL)
+	// `try a = x && a > 0 && try b = y` is a left-deep `&&` chain: walk it
+	// right to left, keeping the operands that can read an earlier binding.
+	List{NodeId} later;
+	later.tinit();
+	NodeId chain = kids[0];
+	while (chain != parser::NONE)
 	{
-		binding = expression;
-		expression = ast.node(expression).rhs;
-	}
-	if (expression == parser::NONE || ast.kind(expression) != NodeKind.TRY_EXPR)
-	{
-		return true;
-	}
-	if (binding == parser::NONE)
-	{
-		NodeId operand = ast.node(expression).lhs;
-		if (operand == parser::NONE || ast.kind(operand) != NodeKind.VAR_DECL)
+		NodeId operand = chain;
+		chain = parser::NONE;
+		if (ast.kind(operand) == NodeKind.BINARY
+			&& w.unit.toks().type_at(ast.node(operand).tok) == AND)
 		{
-			return true;
+			chain = ast.node(operand).lhs;
+			operand = ast.node(operand).rhs;
 		}
-		binding = operand;
-	}
-	String name = w.unit.toks().text_at(ast.node(binding).tok);
-	if (!c3vet::is_read(ast, w.unit.toks(), kids[1], name)
-		&& !is_read_after_and(ast,
-			w.unit.toks(), ast.node(expression).lhs, name))
-	{
-		w.ctx.report(w.unit, id, UNUSED_TRY_BINDING.name,
-			"try binding '%s' is never read -- use the binding, or drop it if the value isn't needed",
-			name);
+		check_try_binding(w, ast, id, operand, kids[1], later.array_view());
+		later.push(operand);
 	}
 	return true;
 }
 
-<*
- In `try x = a && b`, the parser puts the whole `a && b` under the `try`:
- every operand but the leftmost (the value bound to `x`) can read `x`.
-*>
-fn bool is_read_after_and(Ast* ast, TokenList* toks, NodeId id,
-	String name) @local
+fn void check_try_binding(UnusedTryBindingWalker* w, Ast* ast, NodeId if_stmt,
+	NodeId operand, NodeId body, NodeId[] later) @local
 {
-	while (id != parser::NONE && ast.kind(id) == NodeKind.BINARY
-		&& toks.type_at(ast.node(id).tok) == AND)
+	if (operand == parser::NONE || ast.kind(operand) != NodeKind.TRY_EXPR)
 	{
-		if (c3vet::is_read(ast, toks, ast.node(id).rhs, name)) return true;
-		id = ast.node(id).lhs;
+		return;
 	}
-	return false;
+	NodeId binding = ast.node(operand).lhs;
+	if (binding == parser::NONE || ast.kind(binding) != NodeKind.VAR_DECL)
+	{
+		return;
+	}
+	String name = w.unit.toks().text_at(ast.node(binding).tok);
+	if (c3vet::is_read(ast, w.unit.toks(), body, name)) return;
+	foreach (l : later) if (c3vet::is_read(ast, w.unit.toks(), l, name)) return;
+	w.ctx.report(w.unit, if_stmt, UNUSED_TRY_BINDING.name,
+		"try binding '%s' is never read -- use the binding, or drop it if the value isn't needed",
+		name);
 }

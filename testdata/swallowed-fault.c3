@@ -10,4 +10,5 @@ fn void main()
 		// Deliberately ignored here.
 	}
 	if (catch maybe()) { int handled = 1; }
+	if (catch err = maybe()) {} // no diagnostic: unused-catch-binding's case
 }

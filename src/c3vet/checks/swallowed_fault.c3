@@ -31,7 +31,9 @@ fn bool visit_swallowed_fault(Ast* ast, NodeId id, any context) @local
 	NodeId[] kids = ast.children(id);
 	if (kids.len < 2 || ast.kind(kids[0]) != NodeKind.CATCH_EXPR) return true;
 	NodeId operand = ast.node(kids[0]).lhs;
-	if (operand != parser::NONE && ast.kind(operand) == NodeKind.ASSIGN)
+	// A bound fault (`catch err = x`) is unused-catch-binding's case.
+	if (operand != parser::NONE && (ast.kind(operand) == NodeKind.ASSIGN
+		|| ast.kind(operand) == NodeKind.VAR_DECL))
 	{
 		return true;
 	}

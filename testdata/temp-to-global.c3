@@ -33,6 +33,14 @@ fn void assign_static_local()
 	s_ptr = p; // want "temp-allocated memory assigned to a global or thread-local variable"
 }
 
+fn void assign_later_declarators()
+{
+	static int* s_first, s_second;
+	int* p = mem::talloc(int), q = null;
+	s_second = p; // want "temp-allocated memory assigned to a global or thread-local variable"
+	q = p;
+}
+
 fn void assign_tlocal_local_init()
 {
 	tlocal int* t_ptr = mem::talloc(int); // want "temp-allocated memory assigned to a global or thread-local variable"

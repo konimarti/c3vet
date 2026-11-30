@@ -11,4 +11,7 @@ fn void f(int n, float* p, bool b)
 	if (n != 0) {}
 
 	if (n) {} // c3vet:ignore[cond-not-bool]
+
+	int first, second;
+	if (second) {}                  // want "condition 'second' is a declared 'int'"
 }

@@ -29,26 +29,11 @@ fn bool visit_unused_catch_binding(Ast* ast, NodeId id, any context) @local
 	if (ast.kind(id) != NodeKind.IF) return true;
 	NodeId[] kids = ast.children(id);
 	if (kids.len < 2 || kids[0] == parser::NONE) return true;
-	NodeId binding = parser::NONE;
-	NodeId expression = kids[0];
-	if (ast.kind(expression) == NodeKind.VAR_DECL)
-	{
-		binding = expression;
-		expression = ast.node(expression).rhs;
-	}
-	if (expression == parser::NONE
-		|| ast.kind(expression) != NodeKind.CATCH_EXPR)
+	if (ast.kind(kids[0]) != NodeKind.CATCH_EXPR) return true;
+	NodeId binding = ast.node(kids[0]).lhs;
+	if (binding == parser::NONE || ast.kind(binding) != NodeKind.VAR_DECL)
 	{
 		return true;
-	}
-	if (binding == parser::NONE)
-	{
-		NodeId operand = ast.node(expression).lhs;
-		if (operand == parser::NONE || ast.kind(operand) != NodeKind.VAR_DECL)
-		{
-			return true;
-		}
-		binding = operand;
 	}
 	String name = w.unit.toks().text_at(ast.node(binding).tok);
 	if (!c3vet::is_read(ast, w.unit.toks(), kids[1], name))

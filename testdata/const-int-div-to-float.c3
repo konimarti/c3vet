@@ -6,6 +6,7 @@ fn float f(int numerator, int denominator)
 	float from_expression = (3 / 4) + 0.5; // want "integer division of literals is converted to a floating value"
 	float from_float = 1.0 / 2;
 	float from_variables = numerator / denominator;
+	float first = 0.0, second = 7 / 2; // want "integer division of literals is converted to a floating value"
 	return from_literals + from_expression + from_float + from_variables;
 }
 

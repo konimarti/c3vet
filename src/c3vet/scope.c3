@@ -10,6 +10,7 @@
 *>
 module c3vet;
 
+import c3::lexer;
 import c3::parser;
 import std::collections::list;
 import std::collections::map;
@@ -127,7 +128,10 @@ fn void collect_locals(Ast* ast,
 	}
 	if (n.kind == NodeKind.VAR_DECL)
 	{
-		locals.push({ .decl = id, .name = toks.text_at(n.tok), .type = n.lhs });
+		locals.push({
+			.decl = id, .name = toks.text_at(n.tok),
+			.type = var_decl_type(ast, toks, id)
+		});
 	}
 	if (n.kind == NodeKind.FOREACH || n.kind == NodeKind.FOREACH_R)
 	{
@@ -164,6 +168,34 @@ fn void collect_locals(Ast* ast,
 		collect_locals(ast, toks, n.rhs, locals);
 	}
 }
+
+<*
+ The VAR_DECL carrying the type and storage class of the VAR_DECL `id`: `id`
+ itself, or for a later declarator (`b` in `int a, b;`) the first one.
+*>
+fn NodeId first_declarator(Ast* ast, TokenList* toks, NodeId id)
+{
+	Node* n = ast.node(id);
+	if (n.lhs != parser::NONE || n.first_tok != n.tok || n.tok == 0
+		|| toks.type_at(n.tok - 1) != COMMA)
+	{
+		return id;
+	}
+	// The parser adds the declarators in order, one ',' apart.
+	for (NodeId i = id - 1; i > parser::NONE; i--)
+	{
+		Node* prev = ast.node(i);
+		if (prev.kind == NodeKind.VAR_DECL && prev.last_tok + 2 == n.first_tok)
+		{
+			return c3vet::first_declarator(ast, toks, i);
+		}
+	}
+	return id;
+}
+
+<* The declared type of the VAR_DECL `id`, or NONE for an inferred one. *>
+fn NodeId var_decl_type(Ast* ast, TokenList* toks, NodeId id)
+	=> ast.node(c3vet::first_declarator(ast, toks, id)).lhs;
 
 <*
  True when some `IDENT` spelling `name` is reachable anywhere in `id`'s

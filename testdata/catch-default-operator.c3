@@ -20,4 +20,12 @@ fn void catch_default_rule(char[]? opt, char[]? other)
 		char[] unused = other;
 	}
 	out = opt ?? {};               // no diagnostic expected
+	if (catch err = opt)           // want "optional else operator"
+	{
+		out = {};
+	}
+	else
+	{
+		out = opt;
+	}
 }

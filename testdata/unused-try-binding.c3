@@ -18,4 +18,8 @@ fn void main()
 	{}
 	if (try lone = maybe() && true) // want "try binding 'lone'"
 	{}
+	if (try p = maybe() && try q = maybe() && p > q)
+	{}
+	if (try r = maybe() && try s = maybe() && r > 0) // want "try binding 's'"
+	{}
 }
