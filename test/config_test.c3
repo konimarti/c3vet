@@ -1,8 +1,8 @@
 module c3vet::config_test @test;
 
 import c3vet;
-import std::io;
 import std::collections::list;
+import std::io;
 
 fn void project_source_dirs_reads_sources_and_targets_but_not_test_sources()
 {
